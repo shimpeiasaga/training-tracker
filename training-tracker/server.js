@@ -511,6 +511,19 @@ async function handleRequest(req, res) {
     const justHitMonthlyGoal = monthCountBefore < stats.MONTHLY_GOAL && monthCountAfter >= stats.MONTHLY_GOAL;
     const justEarnedReward = justHitMonthlyGoal && monthlyStreakAfter > 0 && monthlyStreakAfter % stats.REWARD_MONTHS === 0;
 
+    // メニュー更新の対象になった瞬間は、管理者(全員)のスマホにも通知する
+    if (justEarnedReward) {
+      db.getPushSubscriptionsForRole('admin')
+        .then((subs) =>
+          sendPushToSubscriptions(subs, {
+            title: `🎁 ${user.name}さんがメニュー更新の対象になりました`,
+            body: `月${stats.MONTHLY_GOAL}回を${stats.REWARD_MONTHS}ヶ月連続で達成しました。新しいメニューを作って、「メニュー更新🎁を渡す」を押してください。`,
+            url: `/admin/member/${user.id}#reward`,
+          })
+        )
+        .catch((err) => console.error('プッシュ通知の準備に失敗しました:', err));
+    }
+
     return redirect(res, `/member?celebrate=1${justEarnedReward ? '&reward=1' : ''}`);
   }
 
@@ -707,6 +720,14 @@ async function handleRequest(req, res) {
       return redirect(res, '/admin?error=' + encodeURIComponent('パスワードは4文字以上にしてください'));
     }
 
+    // 管理者メモ(会員ごと、管理者だけが読み書きできる)を保存する
+    match = pathname.match(/^\/admin\/members\/(\d+)\/admin-note$/);
+    if (match && method === 'POST') {
+      const body = await parseBody(req);
+      await db.setMemberAdminNote(match[1], (body.note || '').slice(0, 2000));
+      return redirect(res, `/admin/member/${match[1]}?noteSaved=1#admin-note`);
+    }
+
     // ランキングに表示するかどうかを切り替える(スタッフのテスト用アカウントなどを外すため)
     match = pathname.match(/^\/admin\/members\/(\d+)\/exclude-ranking$/);
     if (match && method === 'POST') {
@@ -718,7 +739,7 @@ async function handleRequest(req, res) {
     match = pathname.match(/^\/admin\/members\/(\d+)\/reward$/);
     if (match && method === 'POST') {
       await db.incrementRewardsGiven(match[1]);
-      return redirect(res, '/admin?message=' + encodeURIComponent('メニュー更新特典を渡した記録を追加しました'));
+      return redirect(res, '/admin?message=' + encodeURIComponent('メニュー更新🎁を渡した記録を追加しました'));
     }
 
     match = pathname.match(/^\/admin\/members\/(\d+)\/messages\/count$/);
@@ -1108,6 +1129,7 @@ async function handleRequest(req, res) {
         200,
         views.adminMemberPage({
           member,
+          noteSaved: url.searchParams.get('noteSaved') === '1',
           hadUnreadMessages,
           streak: memberStreak,
           weekCount: stats.thisWeekCount(checkins),

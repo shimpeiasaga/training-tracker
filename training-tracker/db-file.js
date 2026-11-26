@@ -190,6 +190,17 @@ function updateUserDisplayName(id, displayName) {
   return user;
 }
 
+// 管理者だけが読み書きできる会員ごとのメモ(会員の画面には出さない)
+function setMemberAdminNote(id, note) {
+  const data = load();
+  const user = data.users.find((u) => u.id === Number(id));
+  if (user) {
+    user.adminNote = String(note || '');
+    save(data);
+  }
+  return user;
+}
+
 // ランキングから除外するかどうか(スタッフのテスト用アカウントなどを対象外にするため)
 function setMemberRankingExcluded(id, excluded) {
   const data = load();
@@ -679,6 +690,7 @@ function importRaw(jsonStr) {
 }
 
 module.exports = {
+  setMemberAdminNote,
   backend: 'file',
   createSession,
   destroySessionsForUser,

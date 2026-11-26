@@ -212,7 +212,7 @@ function layout({ title, body, script = '', topbar = '', extraScript = '' }) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="/style.css?v=20261112d">
+<link rel="stylesheet" href="/style.css?v=20261124">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -365,7 +365,17 @@ const MESSAGE_POLL_SCRIPT = `
 // サービスワーカーの登録と、「🔔 通知を受け取る」ボタンから購読するための処理
 const PUSH_CLIENT_SCRIPT = `
 (function () {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  // iPhoneのSafariで(ホーム画面に追加せずに)開いている場合などは通知の仕組みが使えない。
+  // その時もボタンを押して何も起きないのではなく、どうすれば通知を受け取れるかを案内する
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    window.enablePushNotifications = function () {
+      var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      alert(isIOS
+        ? 'iPhoneで通知を受け取るには、次の手順が必要です。\\n\\n1. Safariの共有ボタン(□に↑)から「ホーム画面に追加」を押す\\n2. ホーム画面にできたアイコンからアプリを開く\\n3. ログインして、もう一度「🔔 通知を受け取る」を押す\\n\\n※ iOS 16.4以上が必要です'
+        : 'このブラウザは通知に対応していません。Chromeで開いてから、もう一度押してください。');
+    };
+    return;
+  }
   navigator.serviceWorker.register('/sw.js').catch(function () {});
 
   // 通知が届いたら、開いている画面も一緒に最新の内容へ更新する。
@@ -389,20 +399,21 @@ const PUSH_CLIENT_SCRIPT = `
 
   window.enablePushNotifications = function (btn) {
     if (btn) { btn.disabled = true; btn.textContent = '設定中'; }
-    fetch('/push/vapid-public-key')
-      .then(function (r) { return r.json(); })
+    // iPhoneは「ボタンを押した直後」でないと通知の許可画面が出ないため、最初に許可を聞く
+    Notification.requestPermission()
+      .then(function (perm) {
+        if (perm !== 'granted') {
+          alert('通知が許可されませんでした。端末(またはブラウザ)の設定から、このアプリの通知を許可してください。');
+          throw new Error('denied');
+        }
+        return fetch('/push/vapid-public-key').then(function (r) { return r.json(); });
+      })
       .then(function (info) {
         if (!info.enabled) {
           alert('現在、通知機能は準備中です。');
           throw new Error('push disabled');
         }
-        return Notification.requestPermission().then(function (perm) {
-          if (perm !== 'granted') {
-            alert('通知が許可されませんでした。端末(またはブラウザ)の設定から通知を許可してください。');
-            throw new Error('denied');
-          }
-          return navigator.serviceWorker.ready;
-        }).then(function (reg) {
+        return navigator.serviceWorker.ready.then(function (reg) {
           return reg.pushManager.getSubscription().then(function (existing) {
             if (existing) return existing;
             return reg.pushManager.subscribe({
@@ -653,7 +664,7 @@ function guidePage(userRole) {
     guideItem('🎥 専用トレーニング', '担当のアドバイザーが登録してくれた動画・画像・呼吸法ツールを確認しながら取り組めます。セット数や回数の目安が書かれている場合はその下に表示されます。'),
     guideItem('📅 カレンダー・実施記録', '過去に実施した日をカレンダーで振り返れます。実施した日の記録は日付をタップすると、その日のメモを自由に書き込めます。'),
     guideItem('🏅 バッジ(ランク)', '累計の実施日数に応じて、ビギナーからレジェンドまでバッジが増えていきます。新しいバッジを獲得するとお祝いメッセージが表示されます。'),
-    guideItem('🎁 メニュー更新特典', '月の目標回数を3ヶ月連続で達成すると、メニュー更新の特典が受けられます。進み具合はトップページで確認できます。'),
+    guideItem('メニュー更新🎁', '月の目標回数を3ヶ月連続で達成すると、メニュー更新の特典が受けられます。進み具合はトップページで確認できます。'),
     guideItem('📩 メッセージ', 'アドバイザーに直接メッセージを送れます。やり取りは常に一番新しいものが見える状態で開きます。過去のものは枠内を上にスクロールすると読めます。'),
     guideItem('🏆 ランキング', '今月の実施回数の順位(上位3名)を確認できます。'),
     guideItem('⚙️ 設定', '「設定」を開くと、会員ページに表示する名前(表示名)やログインパスワードを自分で変更できます。'),
@@ -669,7 +680,7 @@ function guidePage(userRole) {
         guideItem('🎥 専用トレーニングの登録', '会員詳細ページから動画(YouTubeリンクなど)・画像・呼吸法などのHTMLツールを追加できます。▲▼ボタンで表示順を入れ替えたり、「セット数・回数を編集」からメモ(例: 3セット×10回)を追加・修正できます。'),
         guideItem('🎥📷 素材ライブラリ', 'よく使う動画・画像をあらかじめ登録しておける置き場です。会員ごとに毎回アップロードし直さなくても、ライブラリから選んで配布できます。'),
         guideItem('🚫 ランキングから除外', 'スタッフのテスト用アカウントなど、ランキングに表示したくない会員は、会員詳細ページのチェックボックスで除外できます。'),
-        guideItem('🎁 メニュー更新特典を渡す', '目標を連続達成した会員には一覧に「メニュー更新特典を渡す」ボタンが表示されます。実際にメニューを更新したらボタンを押して記録してください。'),
+        guideItem('メニュー更新🎁を渡す', '目標を連続達成した会員には一覧に「メニュー更新🎁を渡す」ボタンが表示されます。実際にメニューを更新したらボタンを押して記録してください。'),
         guideItem('🎉 ランクアップお祝いメッセージ', 'ダッシュボードの「ランクアップ時のお祝いメッセージ」から、バッジ獲得時に表示する一言メッセージをバッジごとに設定できます。'),
         guideItem('📩 メッセージ対応', '会員から届いたメッセージに返信できます。新着があるとダッシュボード上部に通知が表示されます。'),
         guideItem('💾 バックアップ', '1日1回自動でバックアップが保存され、直近14日分をいつでもダウンロードできます。手動ですぐに保存したい時は「今すぐダウンロード」を押してください。'),
@@ -1066,8 +1077,8 @@ function monthlyProgressHtml({ monthCount, monthGoal, monthlyStreak, rewardMonth
       achieved
         ? `<p class="goal-note">${
             monthsToNextReward === 0
-              ? '今月で目標達成! 3ヶ月継続のメニュー更新特典ラインに到達しました 🎉'
-              : `今月の目標は達成済みです。あと${monthsToNextReward}ヶ月継続でメニュー更新特典がもらえます。`
+              ? '今月で目標達成! 3ヶ月継続のメニュー更新🎁ラインに到達しました 🎉'
+              : `今月の目標は達成済みです。あと${monthsToNextReward}ヶ月継続でメニュー更新🎁がもらえます。`
           }</p>`
         : ''
     }`;
@@ -1159,7 +1170,7 @@ function memberPage({
     ? `<div class="celebrate-banner ${rewardCelebrate ? 'reward' : ''}">
         ${
           rewardCelebrate
-            ? `🎁 メニュー更新特典ゲット!<div class="sub">月${MONTHLY_GOAL}回を${REWARD_MONTHS}ヶ月連続で達成しました。管理者に伝えてメニュー更新特典を受け取ってください!</div>`
+            ? `メニュー更新🎁ゲット!<div class="sub">月${MONTHLY_GOAL}回を${REWARD_MONTHS}ヶ月連続で達成しました。管理者に伝えてメニュー更新🎁を受け取ってください!</div>`
             : milestoneBadge
             ? milestoneMessageHtml
             : `🎉 今日もチェック完了!<div class="sub">連続${streak}日目、いい調子です</div>`
@@ -1224,7 +1235,7 @@ function memberPage({
     </div>
 
     <div class="card">
-      <h3>メニュー更新特典🎁</h3>
+      <h3>メニュー更新🎁</h3>
       ${menuUpdateCardHtml({ monthlyStreak, rewardMonths })}
     </div>
 
@@ -1300,13 +1311,13 @@ function memberPasswordPage({ userName, error, message }) {
   });
 }
 
-// メニュー更新特典の対象者がいるとき、管理画面のトップに出すお知らせ(アドバイザーがメニュー更新に気づけるように)
+// メニュー更新🎁の対象者がいるとき、管理画面のトップに出すお知らせ(アドバイザーがメニュー更新に気づけるように)
 function rewardNoticeHtml(pendingMembers) {
   if (!pendingMembers.length) return '';
   const names = pendingMembers
     .map((m) => `<a href="/admin/member/${m.id}#reward">${escapeHtml(m.name)}さん</a>`)
     .join('、');
-  return `<div class="reward-notice"><b>🎁 メニュー更新の対象者がいます：${names}</b><span>メニューを更新したら「メニュー更新特典を渡す」を押してください。</span></div>`;
+  return `<div class="reward-notice"><b>🎁 メニュー更新の対象者がいます：${names}</b><span>メニューを更新したら「メニュー更新🎁を渡す」を押してください。</span></div>`;
 }
 
 function adminPage({ members, ranked, error, message, unreadMembers = [], rankUpMessages = {}, backups = [], pushEnabledMemberIds = new Set(), admins = [], currentUserId = null }) {
@@ -1338,8 +1349,8 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <td>
         ${
           m.rewardsPending > 0
-            ? `<form method="POST" action="/admin/members/${m.id}/reward" onsubmit="return confirm('${escapeHtml(m.name)}さんにメニュー更新特典を渡しましたか?');">
-                <button class="btn primary" type="submit">🎁 メニュー更新特典を渡す(残${m.rewardsPending})</button>
+            ? `<form method="POST" action="/admin/members/${m.id}/reward" onsubmit="return confirm('${escapeHtml(m.name)}さんにメニュー更新🎁を渡しましたか?');">
+                <button class="btn primary" type="submit">メニュー更新🎁を渡す(残${m.rewardsPending})</button>
                </form>`
             : `<span style="font-size:0.8rem;color:var(--muted);">渡し済み ${m.rewardsGiven}回</span>`
         }
@@ -1396,13 +1407,13 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <h2>会員の進捗</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>通知</th><th>メニュー更新特典</th><th></th></tr></thead>
+          <thead><tr><th>名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>通知</th><th>メニュー更新🎁</th><th></th></tr></thead>
           <tbody>
             ${rows || `<tr><td colspan="10">まだ会員が登録されていません</td></tr>`}
           </tbody>
         </table>
       </div>
-      <p style="font-size:0.8rem;color:var(--muted);margin-top:8px;">メニュー更新特典のルール: 月${MONTHLY_GOAL}回の実施を${REWARD_MONTHS}ヶ月連続で達成するとメニュー更新特典1回。以降も継続すれば${REWARD_MONTHS}ヶ月ごとに繰り返し獲得できます。</p>
+      <p style="font-size:0.8rem;color:var(--muted);margin-top:8px;">メニュー更新🎁のルール: 月${MONTHLY_GOAL}回の実施を${REWARD_MONTHS}ヶ月連続で達成するとメニュー更新🎁1回。以降も継続すれば${REWARD_MONTHS}ヶ月ごとに繰り返し獲得できます。</p>
     </div>
 
     <div class="card">
@@ -1505,7 +1516,7 @@ function adminAccountsCardHtml(admins, currentUserId) {
     </div>`;
 }
 
-function adminMemberPage({ member, streak, weekCount, total, grid, monthKeyForGrid, prevMonthKey, nextMonthKey, calendarBasePath, weekly, monthCount, monthlyStreak, monthlySeries, rewardsEarned, rewardsGiven, rewardsPending, badges, checkinDates, checkinRecords, badgeLog, messages, media, library, categories, videoError, hadUnreadMessages }) {
+function adminMemberPage({ member, noteSaved = false, streak, weekCount, total, grid, monthKeyForGrid, prevMonthKey, nextMonthKey, calendarBasePath, weekly, monthCount, monthlyStreak, monthlySeries, rewardsEarned, rewardsGiven, rewardsPending, badges, checkinDates, checkinRecords, badgeLog, messages, media, library, categories, videoError, hadUnreadMessages }) {
   const script = `
     const monthlySeries = ${JSON.stringify(monthlySeries)};
     new Chart(document.getElementById('monthlyChart'), {
@@ -1530,7 +1541,7 @@ function adminMemberPage({ member, streak, weekCount, total, grid, monthKeyForGr
     ${hadUnreadMessages ? `<a href="#messages" class="notice-banner">📩 ${escapeHtml(member.name)}さんから新着メッセージがあります</a>` : ''}
     ${
       rewardsPending > 0
-        ? `<a href="#reward" class="reward-notice"><b>🎁 この会員はメニュー更新の対象です</b><span>新しいメニューを作って会員ページに届けたら、「メニュー更新特典を渡す」ボタンを押してください。</span></a>`
+        ? `<a href="#reward" class="reward-notice"><b>🎁 この会員はメニュー更新の対象です</b><span>新しいメニューを作って会員ページに届けたら、「メニュー更新🎁を渡す」ボタンを押してください。</span></a>`
         : ''
     }
     <div class="card" id="calendar">
@@ -1554,21 +1565,30 @@ function adminMemberPage({ member, streak, weekCount, total, grid, monthKeyForGr
       </form>
     </div>
 
+    <div class="card admin-note-card" id="admin-note">
+      <h3>📝 管理者メモ</h3>
+      <p class="admin-note-help">管理者だけが見られるメモです。会員さんの画面には表示されません。</p>
+      <form method="POST" action="/admin/members/${member.id}/admin-note">
+        <textarea name="note" rows="5" maxlength="2000" placeholder="例: 腰に不安あり。スクワットは浅めから。次回は前鋸筋の回数を増やす予定 など">${escapeHtml(member.adminNote || '')}</textarea>
+        <button class="btn primary" type="submit">保存</button>${noteSaved ? '<span class="memo-saved" style="display:inline;">保存しました</span>' : ''}
+      </form>
+    </div>
+
     <div class="card">
-      <h3>月間目標(月${MONTHLY_GOAL}回 × ${REWARD_MONTHS}ヶ月継続でメニュー更新特典)</h3>
+      <h3>月間目標(月${MONTHLY_GOAL}回 × ${REWARD_MONTHS}ヶ月継続でメニュー更新🎁)</h3>
       <div class="stat-row">
         <div class="stat-box"><div class="num">${monthCount}/${MONTHLY_GOAL}</div><div class="label">今月</div></div>
         <div class="stat-box"><div class="num">${monthlyStreak}ヶ月</div><div class="label">目標達成 連続月数</div></div>
-        <div class="stat-box"><div class="num">${rewardsGiven}/${rewardsEarned}</div><div class="label">メニュー更新特典 渡し済み/獲得済み</div></div>
+        <div class="stat-box"><div class="num">${rewardsGiven}/${rewardsEarned}</div><div class="label">メニュー更新🎁 渡し済み/獲得済み</div></div>
       </div>
       ${menuUpdateCardHtml({ monthlyStreak, rewardMonths: REWARD_MONTHS, showMessage: false })}
       <canvas id="monthlyChart" height="110"></canvas>
       ${
         rewardsPending > 0
-          ? `<form method="POST" action="/admin/members/${member.id}/reward" id="reward" onsubmit="return confirm('${escapeHtml(member.name)}さんにメニュー更新特典を渡しましたか?');" style="margin-top:12px;">
-              <button class="btn primary" type="submit">🎁 メニュー更新特典を渡す(残${rewardsPending})</button>
+          ? `<form method="POST" action="/admin/members/${member.id}/reward" id="reward" onsubmit="return confirm('${escapeHtml(member.name)}さんにメニュー更新🎁を渡しましたか?');" style="margin-top:12px;">
+              <button class="btn primary" type="submit">メニュー更新🎁を渡す(残${rewardsPending})</button>
              </form>`
-          : `<p style="font-size:0.85rem;color:var(--muted);margin-top:12px;">現在、未受け渡しのメニュー更新特典はありません。</p>`
+          : `<p style="font-size:0.85rem;color:var(--muted);margin-top:12px;">現在、未受け渡しのメニュー更新🎁はありません。</p>`
       }
     </div>
 
@@ -2010,7 +2030,7 @@ function landingPage({ loggedIn = false, origin = '' } = {}) {
     ['トレーニング完了をチェック', 'トップページの「トレーニング完了をチェック」ボタンを押すだけで、その日の記録が完了します。'],
     ['カレンダーで履歴を確認・メモ', '実施した日がカレンダーでひと目で分かります。日付をタップすると、セット数・回数などのメモを残せます。'],
     ['バッジコレクションに挑戦', '続けた日数に応じて、7段階のバッジが貯まっていきます。'],
-    ['今月の目標&メニュー更新特典', '月10回の目標を達成してスタンプを貯めましょう。3ヶ月連続達成でメニュー更新特典がもらえます。'],
+    ['今月の目標&メニュー更新🎁', '月10回の目標を達成してスタンプを貯めましょう。3ヶ月連続達成でメニュー更新🎁がもらえます。'],
     ['アドバイザーとのメッセージ', '体調の変化や疑問点など、いつでも専属アドバイザーに相談・報告できます。'],
     ['みんなの掲示板・ランキング', 'みんなの掲示板で、ほかの会員と励まし合いながら続けられます。今月のランキングには、希望した方の上位3名が表示されます。'],
   ];
@@ -2314,11 +2334,11 @@ footer a { font-weight: 700; color: var(--main); }
         <ol class="reward-steps">
           <li><span>1</span><div>あなた専用のメニューで、<span class="nw"><b>月10回</b>を目標にトレーニング</span></div></li>
           <li><span>2</span><div>月10回を<span class="nw"><b>3ヶ月連続</b>で達成</span></div></li>
-          <li><span>3</span><div><b>メニュー更新特典</b>で、<span class="nw">新しいメニューに</span></div></li>
+          <li><span>3</span><div><b>メニュー更新🎁</b>で、<span class="nw">新しいメニューに</span></div></li>
         </ol>
       </div>
       <div class="reward-card" aria-hidden="true">
-        <h4>メニュー更新特典🎁</h4>
+        <h4>メニュー更新🎁</h4>
         <div class="months"><div><b>1</b>ヶ月目</div><div><b>2</b>ヶ月目</div><div><b>3</b>ヶ月目</div></div>
         <span class="gift">メニュー更新！</span>
         <small>以降も3ヶ月ごとにくり返し対象になります</small>
@@ -2355,7 +2375,7 @@ footer a { font-weight: 700; color: var(--main); }
       <div class="top"><div class="t">オンライン運動元気倶楽部</div><div class="p"><small>月額</small>3,300<small>円</small></div><div class="t" style="font-weight:400;font-size:0.85rem;">(税込)</div></div>
       <ul>
         <li>あなた専用のメニュー</li>
-        <li>3ヶ月連続達成でメニュー更新特典</li>
+        <li>3ヶ月連続達成でメニュー更新🎁</li>
         <li>アドバイザーへのメッセージ相談</li>
         <li>スマホのブラウザで使える(インストール不要)</li>
       </ul>

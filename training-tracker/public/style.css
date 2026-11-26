@@ -825,3 +825,9 @@ a.reward-notice:hover { background: #ffefcc; }
 .memo-list li { font-size: 0.85rem; border-bottom: 1px dashed var(--border); padding-bottom: 8px; white-space: pre-wrap; }
 .memo-list li b { display: block; font-size: 0.8rem; color: var(--muted); }
 .memo-none { font-size: 0.85rem; color: var(--muted); margin: 6px 0 0; }
+
+/* 管理者メモ(会員ページ、管理者だけが見られる、2026-11-24) */
+.admin-note-card { border-left: 4px solid #f59e0b; }
+.admin-note-help { font-size: 0.8rem; color: var(--muted); margin: 0 0 8px; }
+.admin-note-card textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.9rem; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; resize: vertical; }
+.admin-note-card .btn { margin-top: 8px; }

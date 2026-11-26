@@ -120,6 +120,7 @@ function mapUser(doc) {
     role: doc.role,
     rewardsGiven: doc.rewardsGiven || 0,
     excludeFromRanking: !!doc.excludeFromRanking,
+    adminNote: doc.adminNote || '',
   };
 }
 
@@ -184,6 +185,13 @@ async function updateUserPassword(id, passwordHash) {
 async function updateUserDisplayName(id, displayName) {
   const db = await getDb();
   await db.collection('users').updateOne({ _id: Number(id) }, { $set: { displayName } });
+  return getUserById(id);
+}
+
+// 管理者だけが読み書きできる会員ごとのメモ(会員の画面には出さない)
+async function setMemberAdminNote(id, note) {
+  const db = await getDb();
+  await db.collection('users').updateOne({ _id: Number(id) }, { $set: { adminNote: String(note || '') } });
   return getUserById(id);
 }
 
@@ -889,6 +897,7 @@ async function importRaw(jsonStr) {
 }
 
 module.exports = {
+  setMemberAdminNote,
   backend: 'mongo',
   ensureIndexes,
   createSession,
