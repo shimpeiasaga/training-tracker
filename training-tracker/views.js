@@ -1565,15 +1565,6 @@ function adminMemberPage({ member, noteSaved = false, streak, weekCount, total, 
       </form>
     </div>
 
-    <div class="card admin-note-card" id="admin-note">
-      <h3>📝 管理者メモ</h3>
-      <p class="admin-note-help">管理者だけが見られるメモです。会員さんの画面には表示されません。</p>
-      <form method="POST" action="/admin/members/${member.id}/admin-note">
-        <textarea name="note" rows="5" maxlength="2000" placeholder="例: 腰に不安あり。スクワットは浅めから。次回は前鋸筋の回数を増やす予定 など">${escapeHtml(member.adminNote || '')}</textarea>
-        <button class="btn primary" type="submit">保存</button>${noteSaved ? '<span class="memo-saved" style="display:inline;">保存しました</span>' : ''}
-      </form>
-    </div>
-
     <div class="card">
       <h3>月間目標(月${MONTHLY_GOAL}回 × ${REWARD_MONTHS}ヶ月継続でメニュー更新🎁)</h3>
       <div class="stat-row">
@@ -1669,6 +1660,15 @@ function adminMemberPage({ member, noteSaved = false, streak, weekCount, total, 
           <textarea name="body" maxlength="500" rows="2" required></textarea>
         </div>
         <button class="btn primary" type="submit">送信</button>
+      </form>
+    </div>
+
+    <div class="card admin-note-card" id="admin-note">
+      <h3>📝 管理者メモ</h3>
+      <p class="admin-note-help">管理者だけが見られるメモです。会員さんの画面には表示されません。</p>
+      <form method="POST" action="/admin/members/${member.id}/admin-note">
+        <textarea name="note" rows="5" maxlength="2000" placeholder="例: 腰に不安あり。スクワットは浅めから。次回は前鋸筋の回数を増やす予定 など">${escapeHtml(member.adminNote || '')}</textarea>
+        <button class="btn primary" type="submit">保存</button>${noteSaved ? '<span class="memo-saved" style="display:inline;">保存しました</span>' : ''}
       </form>
     </div>
 
