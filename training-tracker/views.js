@@ -212,7 +212,7 @@ function layout({ title, body, script = '', topbar = '', extraScript = '' }) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="/style.css?v=20261124">
+<link rel="stylesheet" href="/style.css?v=20261126">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -1667,9 +1667,33 @@ function adminMemberPage({ member, noteSaved = false, streak, weekCount, total, 
       <h3>📝 管理者メモ</h3>
       <p class="admin-note-help">管理者だけが見られるメモです。会員さんの画面には表示されません。</p>
       <form method="POST" action="/admin/members/${member.id}/admin-note">
-        <textarea name="note" rows="5" maxlength="2000" placeholder="例: 腰に不安あり。スクワットは浅めから。次回は前鋸筋の回数を増やす予定 など">${escapeHtml(member.adminNote || '')}</textarea>
-        <button class="btn primary" type="submit">保存</button>${noteSaved ? '<span class="memo-saved" style="display:inline;">保存しました</span>' : ''}
+        <textarea name="note" rows="5" maxlength="2000" readonly data-admin-note placeholder="まだメモはありません。「編集」を押して書き込めます">${escapeHtml(member.adminNote || '')}</textarea>
+        <div class="admin-note-actions">
+          <button class="btn" type="button" data-admin-note-edit>✏️ 編集</button>
+          <button class="btn primary" type="submit" data-admin-note-save disabled>保存</button>
+          ${noteSaved ? '<span class="memo-saved" style="display:inline;" data-admin-note-saved>保存しました</span>' : ''}
+        </div>
       </form>
+      <script>
+      (function () {
+        // ふだんは読むだけ。「編集」を押すと書き込めるようになり、「保存」で確定する(うっかり書き換えないように)
+        var ta = document.querySelector('[data-admin-note]');
+        var edit = document.querySelector('[data-admin-note-edit]');
+        var save = document.querySelector('[data-admin-note-save]');
+        if (!ta || !edit || !save) return;
+        edit.addEventListener('click', function () {
+          ta.readOnly = false;
+          ta.classList.add('editing');
+          ta.placeholder = '例: 腰に不安あり。スクワットは浅めから。次回は前鋸筋の回数を増やす予定 など';
+          save.disabled = false;
+          edit.disabled = true;
+          var saved = document.querySelector('[data-admin-note-saved]');
+          if (saved) saved.style.display = 'none';
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        });
+      })();
+      </script>
     </div>
 
     <div class="card">
