@@ -1335,7 +1335,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
     .map(
       (m) => `
     <tr>
-      <td>${m.badgeIcon ? `<span title="${escapeHtml(m.badgeLabel)}">${m.badgeIcon}</span> ` : ''}<a href="/admin/member/${m.id}">${escapeHtml(m.name)}</a>${
+      <td style="white-space:nowrap;">${m.badgeIcon ? `<span title="${escapeHtml(m.badgeLabel)}">${m.badgeIcon}</span> ` : ''}<a href="/admin/member/${m.id}">${escapeHtml(m.name)}</a>${
         unreadMemberIds.has(m.id)
           ? ` <a href="/admin/member/${m.id}#messages" title="新着メッセージがあります" style="text-decoration:none;">📩</a>`
           : ''
@@ -1351,7 +1351,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
         ${
           m.rewardsPending > 0
             ? `<form method="POST" action="/admin/members/${m.id}/reward" onsubmit="return confirm('${escapeHtml(m.name)}さんにメニュー更新🎁を渡しましたか?');">
-                <button class="btn primary" type="submit">メニュー更新🎁を渡す(残${m.rewardsPending})</button>
+                <button class="btn primary" type="submit" title="メニュー更新🎁を渡す" style="white-space:nowrap;padding:6px 10px;">🎁渡す(残${m.rewardsPending})</button>
                </form>`
             : `<span title="渡し済みの回数">${m.rewardsGiven}回</span>`
         }
@@ -1363,7 +1363,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
             : '<span class="badge warn">🔕 未設定</span>'
         }
       </td>
-      <td><a class="btn" href="/admin/member/${m.id}">詳細</a></td>
+      <td><a class="btn" href="/admin/member/${m.id}" style="white-space:nowrap;">詳細</a></td>
     </tr>`
     )
     .join('');
@@ -1415,7 +1415,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <h2>会員の進捗</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>メニュー更新日</th><th style="text-align:center;">メニュー更新🎁</th><th>通知</th><th></th></tr></thead>
+          <thead><tr><th style="white-space:nowrap;">名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>メニュー更新日</th><th style="text-align:center;">メニュー<br>更新🎁</th><th>通知</th><th></th></tr></thead>
           <tbody>
             ${rows || `<tr><td colspan="11">まだ会員が登録されていません</td></tr>`}
           </tbody>
