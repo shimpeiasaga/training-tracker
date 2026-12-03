@@ -1345,8 +1345,8 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <td>${m.monthlyStreak}ヶ月</td>
       <td>${m.streak}日</td>
       <td>${m.total}回</td>
-      <td>${m.lastDate || '未実施'}</td>
-      <td>${m.menuUpdated || '<span style="color:var(--muted);">なし</span>'}</td>
+      <td style="white-space:nowrap;">${m.lastDate || '未実施'}</td>
+      <td style="white-space:nowrap;">${m.menuUpdated || '<span style="color:var(--muted);">なし</span>'}</td>
       <td style="text-align:center;">
         ${
           m.rewardsPending > 0
@@ -1356,7 +1356,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
             : `<span title="渡し済みの回数">${m.rewardsGiven}回</span>`
         }
       </td>
-      <td>
+      <td style="white-space:nowrap;">
         ${
           pushEnabledMemberIds.has(m.id)
             ? '<span class="badge good">🔔 ON</span>'
@@ -1416,7 +1416,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <div class="table-wrap">
         <table>
           <thead><tr><th style="white-space:nowrap;">名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>メニュー更新日</th><th style="text-align:center;">メニュー<br>更新🎁</th><th>通知</th><th></th></tr></thead>
-          <tbody>
+          <tbody style="white-space:nowrap;">
             ${rows || `<tr><td colspan="11">まだ会員が登録されていません</td></tr>`}
           </tbody>
         </table>
