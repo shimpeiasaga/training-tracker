@@ -846,3 +846,4 @@ a.reward-notice:hover { background: #ffefcc; }
 .admin-note-card textarea[readonly] { background: #f8fafc; color: var(--text); cursor: default; }
 .admin-note-card textarea.editing { background: #fff; border-color: var(--primary); outline: 2px solid #bfdbfe; }
 .admin-note-card .btn[disabled] { opacity: 0.45; cursor: default; }
+

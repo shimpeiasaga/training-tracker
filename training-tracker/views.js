@@ -1351,7 +1351,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
         ${
           m.rewardsPending > 0
             ? `<form method="POST" action="/admin/members/${m.id}/reward" onsubmit="return confirm('${escapeHtml(m.name)}さんにメニュー更新🎁を渡しましたか?');">
-                <button class="btn primary" type="submit" title="メニュー更新🎁を渡す" style="white-space:nowrap;padding:6px 10px;">🎁渡す(残${m.rewardsPending})</button>
+                <button class="btn primary" type="submit" title="メニュー更新🎁を渡す(残り${m.rewardsPending}回)" style="white-space:nowrap;padding:4px 8px;">🎁渡す${m.rewardsPending > 1 ? '×' + m.rewardsPending : ''}</button>
                </form>`
             : `<span title="渡し済みの回数">${m.rewardsGiven}回</span>`
         }
