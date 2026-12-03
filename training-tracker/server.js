@@ -580,13 +580,14 @@ async function handleRequest(req, res) {
 
     if (pathname === '/admin' && method === 'GET') {
       // 会員+チェックイン履歴は1回だけ取得して、進捗表とランキングの両方で使い回す(重複取得しない)
-      const [membersWithCheckins, unreadMembers, settings, backups, memberPushSubs, admins] = await Promise.all([
+      const [membersWithCheckins, unreadMembers, settings, backups, memberPushSubs, admins, latestMediaDates] = await Promise.all([
         getMembersWithCheckins(),
         db.getMembersWithUnreadMessages(user.id),
         db.getSettings(),
         db.listBackups(),
         db.getPushSubscriptionsForRole('member'),
         db.getAllAdmins(),
+        db.getLatestMediaDates(),
       ]);
       // 通知をONにしている(=プッシュ購読が1件以上ある)会員のID一覧。声かけの目安として管理画面に表示する
       const pushEnabledMemberIds = new Set(memberPushSubs.map((s) => Number(s.userId)));
@@ -606,6 +607,7 @@ async function handleRequest(req, res) {
           weekCount: stats.thisWeekCount(checkins),
           total: checkins.length,
           lastDate: checkins.length ? checkins[checkins.length - 1] : null,
+          menuUpdated: latestMediaDates[m.id] ? latestMediaDates[m.id].slice(0, 10) : null,
           monthCount: stats.currentMonthCount(checkins),
           monthGoal: stats.MONTHLY_GOAL,
           monthlyStreak,

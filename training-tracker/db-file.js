@@ -233,6 +233,15 @@ function getMediaForMember(memberId) {
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
+// 会員ごとに、最後にトレーニング(動画・画像)を追加した日時 { memberId: 'YYYY-MM-DD HH:MM' }(管理画面の「メニュー更新日」)
+function getLatestMediaDates() {
+  const out = {};
+  load().media.forEach((m) => {
+    if (m.createdAt && (!out[m.memberId] || m.createdAt > out[m.memberId])) out[m.memberId] = m.createdAt;
+  });
+  return out;
+}
+
 // 画像そのもの(base64)を1件だけ取り出す(ページHTMLに埋め込まず、専用URLで配信するため)
 function getMediaImageById(mediaId) {
   const item = load().media.find((m) => m.id === Number(mediaId));
@@ -714,6 +723,7 @@ module.exports = {
   getAllCheckins,
   incrementRewardsGiven,
   getMediaForMember,
+  getLatestMediaDates,
   getMediaImageById,
   addMemberMedia,
   removeMemberMedia,

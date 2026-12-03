@@ -246,6 +246,18 @@ async function getMediaForMember(memberId) {
   return docs.map(mapMedia).sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
+// 会員ごとに、最後にトレーニング(動画・画像)を追加した日時 { memberId: 'YYYY-MM-DD HH:MM' }(管理画面の「メニュー更新日」)
+async function getLatestMediaDates() {
+  const db = await getDb();
+  const rows = await db
+    .collection('media')
+    .aggregate([{ $match: { createdAt: { $type: 'string' } } }, { $group: { _id: '$memberId', last: { $max: '$createdAt' } } }])
+    .toArray();
+  const out = {};
+  rows.forEach((r) => { out[r._id] = r.last; });
+  return out;
+}
+
 // 画像そのもの(base64)を1件だけ取り出す(ページHTMLに埋め込まず、専用URLで配信するため)
 async function getMediaImageById(mediaId) {
   const db = await getDb();
@@ -922,6 +934,7 @@ module.exports = {
   getAllCheckins,
   incrementRewardsGiven,
   getMediaForMember,
+  getLatestMediaDates,
   getMediaImageById,
   addMemberMedia,
   removeMemberMedia,

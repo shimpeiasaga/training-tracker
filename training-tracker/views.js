@@ -97,7 +97,7 @@ function mediaListHtml(media, { deletable = false, memberId } = {}) {
       </div>`
     )
     .join('');
-  return `<div class="video-list">${items}</div>`;
+  return `<div class="video-list${deletable ? ' editable' : ''}">${items}</div>`;
 }
 
 // ライブラリ選択欄用の小さいサムネイル(画像はミニ画像、動画・HTMLツールはアイコン)
@@ -212,7 +212,7 @@ function layout({ title, body, script = '', topbar = '', extraScript = '' }) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="/style.css?v=20261126">
+<link rel="stylesheet" href="/style.css?v=20261203">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -485,12 +485,20 @@ const MEDIA_REORDER_SCRIPT = `
     var btn = form.querySelector('button');
     if (btn && btn.dataset.originalText) btn.textContent = btn.dataset.originalText;
     // 先に画面上の順番を入れ替える(ボタンの有効/無効もここで付け直す)
+    var beforeTop = item.getBoundingClientRect().top;
     if (direction === 'up') {
       list.insertBefore(item, sibling);
     } else {
       list.insertBefore(sibling, item);
     }
     renumber(list);
+    // 動かしたトレーニングが画面上の同じ位置に来るように、画面も一緒にずらす(続けて▲▼を押せる)
+    window.scrollBy(0, item.getBoundingClientRect().top - beforeTop);
+    // どれを動かしたか分かるように、少しの間だけ枠を光らせる
+    item.style.transition = 'box-shadow 0.2s';
+    item.style.boxShadow = '0 0 0 3px #f97316';
+    clearTimeout(item._flashTimer);
+    item._flashTimer = setTimeout(function () { item.style.boxShadow = ''; }, 700);
     // サーバーへの保存は裏で順番に行う
     saveQueue = saveQueue.then(function () {
       return fetch(action, {
@@ -683,7 +691,6 @@ function guidePage(userRole) {
         guideItem('メニュー更新🎁を渡す', '目標を連続達成した会員には一覧に「メニュー更新🎁を渡す」ボタンが表示されます。実際にメニューを更新したらボタンを押して記録してください。'),
         guideItem('🎉 ランクアップお祝いメッセージ', 'ダッシュボードの「ランクアップ時のお祝いメッセージ」から、バッジ獲得時に表示する一言メッセージをバッジごとに設定できます。'),
         guideItem('📩 メッセージ対応', '会員から届いたメッセージに返信できます。新着があるとダッシュボード上部に通知が表示されます。'),
-        guideItem('💾 バックアップ', '1日1回自動でバックアップが保存され、直近14日分をいつでもダウンロードできます。手動ですぐに保存したい時は「今すぐダウンロード」を押してください。'),
         guideItem('🔄 更新ボタン', '画面右上の「🔄 更新」を押すと、最新の状態に読み込み直せます。'),
         guideItem('🔔 通知を受け取る', '画面右上の「🔔 通知を受け取る」を押すと、会員からメッセージが届いた時にスマホへ通知が来るようになります。iPhoneの場合は、先に「ホーム画面に追加」した上で、そのアイコンから開いた状態でボタンを押してください(使い方は下の「ホーム画面に追加する方法」を参照)。'),
       ].join('')
@@ -1339,6 +1346,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <td>${m.streak}日</td>
       <td>${m.total}回</td>
       <td>${m.lastDate || '未実施'}</td>
+      <td>${m.menuUpdated || '<span style="color:var(--muted);">なし</span>'}</td>
       <td>
         ${
           pushEnabledMemberIds.has(m.id)
@@ -1352,7 +1360,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
             ? `<form method="POST" action="/admin/members/${m.id}/reward" onsubmit="return confirm('${escapeHtml(m.name)}さんにメニュー更新🎁を渡しましたか?');">
                 <button class="btn primary" type="submit">メニュー更新🎁を渡す(残${m.rewardsPending})</button>
                </form>`
-            : `<span style="font-size:0.8rem;color:var(--muted);">渡し済み ${m.rewardsGiven}回</span>`
+            : `<span title="渡し済みの回数">${m.rewardsGiven}回</span>`
         }
       </td>
       <td><a class="btn" href="/admin/member/${m.id}">詳細</a></td>
@@ -1407,9 +1415,9 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <h2>会員の進捗</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>通知</th><th>メニュー更新🎁</th><th></th></tr></thead>
+          <thead><tr><th>名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>メニュー更新日</th><th>通知</th><th>メニュー更新🎁</th><th></th></tr></thead>
           <tbody>
-            ${rows || `<tr><td colspan="10">まだ会員が登録されていません</td></tr>`}
+            ${rows || `<tr><td colspan="11">まだ会員が登録されていません</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1435,34 +1443,6 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
         ).join('')}
         <button class="btn primary" type="submit">保存</button>
       </form>
-    </div>
-
-    <div class="card">
-      <h3>データのバックアップ</h3>
-      <p style="font-size:0.85rem;color:var(--muted);margin:0 0 12px;">
-        1日1回、自動でバックアップが保存されます(直近14日分)。ダウンロードは手動でいつでもできます。
-      </p>
-      <a class="btn" href="/admin/backup" style="display:inline-block;margin-bottom:14px;">⬇ 今すぐダウンロード</a>
-      ${
-        backups.length
-          ? `<div class="table-wrap">
-              <table>
-                <thead><tr><th>日付</th><th></th></tr></thead>
-                <tbody>
-                  ${backups
-                    .map(
-                      (b) => `
-                  <tr>
-                    <td>${formatDateJa(b.date)}</td>
-                    <td><a class="btn" href="/admin/backups/${b.id}">⬇ ダウンロード</a></td>
-                  </tr>`
-                    )
-                    .join('')}
-                </tbody>
-              </table>
-            </div>`
-          : `<p style="font-size:0.85rem;color:var(--muted);margin:0;">自動バックアップはまだありません(アクセスすると当日分が作成されます)</p>`
-      }
     </div>
 
     ${adminAccountsCardHtml(admins, currentUserId)}`,
