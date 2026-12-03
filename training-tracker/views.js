@@ -1347,20 +1347,20 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <td>${m.total}回</td>
       <td>${m.lastDate || '未実施'}</td>
       <td>${m.menuUpdated || '<span style="color:var(--muted);">なし</span>'}</td>
-      <td>
-        ${
-          pushEnabledMemberIds.has(m.id)
-            ? '<span class="badge good">🔔 ON</span>'
-            : '<span class="badge warn">🔕 未設定</span>'
-        }
-      </td>
-      <td>
+      <td style="text-align:center;">
         ${
           m.rewardsPending > 0
             ? `<form method="POST" action="/admin/members/${m.id}/reward" onsubmit="return confirm('${escapeHtml(m.name)}さんにメニュー更新🎁を渡しましたか?');">
                 <button class="btn primary" type="submit">メニュー更新🎁を渡す(残${m.rewardsPending})</button>
                </form>`
             : `<span title="渡し済みの回数">${m.rewardsGiven}回</span>`
+        }
+      </td>
+      <td>
+        ${
+          pushEnabledMemberIds.has(m.id)
+            ? '<span class="badge good">🔔 ON</span>'
+            : '<span class="badge warn">🔕 未設定</span>'
         }
       </td>
       <td><a class="btn" href="/admin/member/${m.id}">詳細</a></td>
@@ -1415,7 +1415,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
       <h2>会員の進捗</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>メニュー更新日</th><th>通知</th><th>メニュー更新🎁</th><th></th></tr></thead>
+          <thead><tr><th>名前</th><th>今週</th><th>今月</th><th>目標達成月数</th><th>連続日数</th><th>累計</th><th>最終実施日</th><th>メニュー更新日</th><th style="text-align:center;">メニュー更新🎁</th><th>通知</th><th></th></tr></thead>
           <tbody>
             ${rows || `<tr><td colspan="11">まだ会員が登録されていません</td></tr>`}
           </tbody>
