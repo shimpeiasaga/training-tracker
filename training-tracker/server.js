@@ -804,7 +804,7 @@ async function handleRequest(req, res) {
           return redirect(res, `/admin/member/${match[1]}?error=${encodeURIComponent(err.message)}#video`);
         }
       }
-      return redirect(res, `/admin/member/${match[1]}#video`);
+      return redirect(res, `/admin/member/${match[1]}#media-last`);
     }
 
     match = pathname.match(/^\/admin\/members\/(\d+)\/media\/image$/);
@@ -839,7 +839,7 @@ async function handleRequest(req, res) {
       } catch (err) {
         return redirect(res, `/admin/member/${match[1]}?error=${encodeURIComponent(err.message || '画像の登録に失敗しました')}#video`);
       }
-      return redirect(res, `/admin/member/${match[1]}#video`);
+      return redirect(res, `/admin/member/${match[1]}#media-last`);
     }
 
     match = pathname.match(/^\/admin\/members\/(\d+)\/media\/html$/);
@@ -869,7 +869,7 @@ async function handleRequest(req, res) {
       } catch (err) {
         return redirect(res, `/admin/member/${match[1]}?error=${encodeURIComponent(err.message || 'HTMLツールの登録に失敗しました')}#video`);
       }
-      return redirect(res, `/admin/member/${match[1]}#video`);
+      return redirect(res, `/admin/member/${match[1]}#media-last`);
     }
 
     match = pathname.match(/^\/admin\/members\/(\d+)\/media\/(\d+)\/delete$/);
@@ -887,7 +887,7 @@ async function handleRequest(req, res) {
       } catch (err) {
         // 対象が見つからない場合などは何もせず戻る
       }
-      return redirect(res, `/admin/member/${match[1]}#video`);
+      return redirect(res, `/admin/member/${match[1]}#media-${match[2]}`);
     }
 
     // 会員が選ぶ専用トレーニング一覧の表示順を1つ上/下に入れ替える
@@ -1071,7 +1071,7 @@ async function handleRequest(req, res) {
       } catch (err) {
         return redirect(res, `/admin/member/${match[1]}?error=${encodeURIComponent(err.message)}#video`);
       }
-      return redirect(res, `/admin/member/${match[1]}#video`);
+      return redirect(res, `/admin/member/${match[1]}#media-last`);
     }
 
     if (pathname === '/admin/backup' && method === 'GET') {

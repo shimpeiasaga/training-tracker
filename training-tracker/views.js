@@ -58,7 +58,7 @@ function mediaListHtml(media, { deletable = false, memberId } = {}) {
   const items = media
     .map(
       (v, i) => `
-      <div class="video-item">
+      <div class="video-item" id="media-${v.id}" style="scroll-margin-top:12px;">${i === media.length - 1 ? '<span id="media-last" style="display:block;scroll-margin-top:28px;"></span>' : ''}
         <div class="video-item-head">
           <h4><span class="media-num">${i + 1}</span>${escapeHtml(v.title)}</h4>
           ${
