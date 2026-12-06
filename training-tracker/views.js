@@ -97,7 +97,7 @@ function mediaListHtml(media, { deletable = false, memberId } = {}) {
       </div>`
     )
     .join('');
-  return `<div class="video-list${deletable ? ' editable' : ''}">${items}</div>`;
+  return `<div class="video-list framed">${items}</div>`;
 }
 
 // ライブラリ選択欄用の小さいサムネイル(画像はミニ画像、動画・HTMLツールはアイコン)
@@ -212,7 +212,7 @@ function layout({ title, body, script = '', topbar = '', extraScript = '' }) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="/style.css?v=20261203">
+<link rel="stylesheet" href="/style.css?v=20261206">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">

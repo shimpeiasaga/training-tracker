@@ -509,14 +509,14 @@ tr:hover { background: #fafcfa; }
   flex-direction: column;
   gap: 20px;
 }
-/* 管理画面の会員ページ: トレーニング1つずつを枠で囲み、タイトルと▲▼の下に線を引いて、どのボタンがどのトレーニングのものか分かるようにする */
-.video-list.editable .video-item {
+/* 会員ページ・管理画面の会員ページ共通: トレーニング1つずつを枠で囲み、タイトルと▲▼の下に線を引いて、どのボタンがどのトレーニングのものか分かるようにする */
+.video-list.framed .video-item {
   border: 2px solid var(--border);
   border-radius: 14px;
   padding: 12px;
   background: var(--card);
 }
-.video-list.editable .video-item-head {
+.video-list.framed .video-item-head {
   padding-bottom: 10px;
   margin-bottom: 10px;
   border-bottom: 2px solid var(--border);
