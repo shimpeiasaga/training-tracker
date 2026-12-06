@@ -26,7 +26,7 @@ function youtubeEmbedUrl(url) {
 function videoPlayerHtml(video) {
   const embedUrl = youtubeEmbedUrl(video.url);
   if (embedUrl) {
-    return `<div class="video-embed"><iframe src="${escapeHtml(embedUrl)}" title="${escapeHtml(video.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
+    return `<div class="video-embed"><iframe loading="lazy" src="${escapeHtml(embedUrl)}" title="${escapeHtml(video.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
   }
   return `<p style="font-size:0.9rem;"><a href="${escapeHtml(video.url)}" target="_blank" rel="noopener">動画を開く &rarr;</a></p>`;
 }
@@ -40,7 +40,7 @@ function imageDisplayHtml(item, source = 'media') {
 
 // 自己完結型HTMLツール(呼吸法など)の表示。sandboxでスクリプトのみ許可し、ホスト側から隔離する
 function htmlToolEmbedHtml(item) {
-  return `<div class="html-embed"><iframe sandbox="allow-scripts" srcdoc="${escapeHtml(item.htmlContent || '')}"></iframe></div>`;
+  return `<div class="html-embed"><iframe loading="lazy" sandbox="allow-scripts" srcdoc="${escapeHtml(item.htmlContent || '')}"></iframe></div>`;
 }
 
 // 種類に応じた表示切り替え(動画・画像・HTMLツール)。sourceは画像の配信元('media'=会員の一覧、'library'=素材ライブラリ)
