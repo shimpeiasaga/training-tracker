@@ -340,7 +340,7 @@ async function handleRequest(req, res) {
     const rewardCelebrate = celebrate && url.searchParams.get('reward') === '1';
     const viewMonth = resolveViewMonth(url);
     const currentMonth = stats.monthKey(today);
-    if (hasUnreadMessages) await db.markMessagesRead(user.id, 'member');
+    // ここでは既読にしない。会員がメッセージ欄を実際に見た時に /member/messages/read で既読にする(見ずに閉じても次回また帯を出すため)
     return sendHtml(
       res,
       200,
@@ -386,6 +386,15 @@ async function handleRequest(req, res) {
     const msgs = await db.getMessagesForMember(user.id);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ count: msgs.length, lastId: msgs.length ? msgs[msgs.length - 1].id : 0 }));
+  }
+
+  // 会員がメッセージ欄を見た(画面に表示された)時に呼ばれる。その画面に出ていた最後のメッセージまでを既読にする
+  if (pathname === '/member/messages/read' && method === 'POST') {
+    const body = await parseBody(req);
+    const lastId = Number(body.lastId);
+    if (Number.isInteger(lastId) && lastId > 0) await db.markMessagesRead(user.id, 'member', undefined, lastId);
+    res.writeHead(204);
+    return res.end();
   }
 
   if (pathname === '/member/messages' && method === 'POST') {
@@ -578,6 +587,13 @@ async function handleRequest(req, res) {
       return res.end('権限がありません');
     }
 
+    // ダッシュボードを開いたままでも新着メッセージの帯を出すための、定期確認用
+    if (pathname === '/admin/unread' && method === 'GET') {
+      const unreadMembers = await db.getMembersWithUnreadMessages(user.id);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify({ ids: unreadMembers.map((m) => m.id), html: views.adminUnreadBannerHtml(unreadMembers) }));
+    }
+
     if (pathname === '/admin' && method === 'GET') {
       // 会員+チェックイン履歴は1回だけ取得して、進捗表とランキングの両方で使い回す(重複取得しない)
       const [membersWithCheckins, unreadMembers, settings, backups, memberPushSubs, admins, latestMediaDates] = await Promise.all([
@@ -749,6 +765,16 @@ async function handleRequest(req, res) {
       const msgs = await db.getMessagesForMember(match[1]);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end(JSON.stringify({ count: msgs.length, lastId: msgs.length ? msgs[msgs.length - 1].id : 0 }));
+    }
+
+    // 管理者がその会員のメッセージ欄を見た時に呼ばれる。画面に出ていた最後のメッセージまでを既読にする
+    match = pathname.match(/^\/admin\/members\/(\d+)\/messages\/read$/);
+    if (match && method === 'POST') {
+      const body = await parseBody(req);
+      const lastId = Number(body.lastId);
+      if (Number.isInteger(lastId) && lastId > 0) await db.markMessagesRead(match[1], 'admin', user.id, lastId);
+      res.writeHead(204);
+      return res.end();
     }
 
     match = pathname.match(/^\/admin\/members\/(\d+)\/messages$/);
@@ -1125,7 +1151,7 @@ async function handleRequest(req, res) {
       const given = member.rewardsGiven || 0;
       const viewMonth = resolveViewMonth(url);
       const currentMonth = stats.monthKey(stats.todayStr());
-      if (hadUnreadMessages) await db.markMessagesRead(member.id, 'admin', user.id);
+      // ここでは既読にしない。メッセージ欄が実際に画面に映った時に /admin/members/:id/messages/read で既読にする
       return sendHtml(
         res,
         200,

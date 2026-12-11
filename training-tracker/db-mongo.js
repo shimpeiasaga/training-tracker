@@ -573,10 +573,12 @@ async function hasUnreadMessages(memberId, readerRole, readerId) {
   return count > 0;
 }
 
-// readerRole(とreaderId)から見て「相手」が送った未読メッセージを全て既読にする
-async function markMessagesRead(memberId, readerRole, readerId) {
+// readerRole(とreaderId)から見て「相手」が送った未読メッセージを既読にする。
+// upToIdを渡すと、そのIDまでのメッセージだけを既読にする(画面を開いた後に届いた、まだ見ていないものを既読にしないため)
+async function markMessagesRead(memberId, readerRole, readerId, upToId = Infinity) {
   const db = await getDb();
   const filter = { memberId: Number(memberId), ...unreadFilter(readerRole, readerId) };
+  if (Number.isFinite(upToId)) filter._id = { $lte: upToId };
   const update = readerRole === 'admin'
     ? { $addToSet: { readBy: Number(readerId) } }
     : { $set: { read: true } };

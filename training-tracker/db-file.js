@@ -511,12 +511,13 @@ function hasUnreadMessages(memberId, readerRole, readerId) {
   return load().messages.some((m) => m.memberId === Number(memberId) && isUnreadFor(m, readerRole, readerId));
 }
 
-// readerRole(とreaderId)から見て「相手」が送った未読メッセージを全て既読にする(会員ページ・管理者の会員詳細ページを開いた時に呼ぶ)
-function markMessagesRead(memberId, readerRole, readerId) {
+// readerRole(とreaderId)から見て「相手」が送った未読メッセージを既読にする(会員がメッセージ欄を見た時・管理者が会員詳細ページを開いた時に呼ぶ)。
+// upToIdを渡すと、そのIDまでのメッセージだけを既読にする(画面を開いた後に届いた、まだ見ていないものを既読にしないため)
+function markMessagesRead(memberId, readerRole, readerId, upToId = Infinity) {
   const data = load();
   let changed = false;
   data.messages.forEach((m) => {
-    if (m.memberId === Number(memberId) && isUnreadFor(m, readerRole, readerId)) {
+    if (m.memberId === Number(memberId) && m.id <= upToId && isUnreadFor(m, readerRole, readerId)) {
       if (readerRole === 'admin') m.readBy = [...(m.readBy || []), Number(readerId)];
       else m.read = true;
       changed = true;

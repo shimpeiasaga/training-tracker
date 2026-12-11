@@ -361,6 +361,84 @@ const MESSAGE_POLL_SCRIPT = `
 })();
 `;
 
+// 会員ページ・管理画面の会員ページ用: メッセージ欄が実際に画面に映ったら既読にして、上の「新着メッセージ」の帯を消す。
+// 見ないで閉じた時は未読のままなので、次に開いた時も帯が出る。
+// (通知が届いた時、裏で開いたままの画面が自動で読み込み直されるため、「ページを開いた=読んだ」にすると
+//  本人が見る前に既読になって帯が出なくなる。それを防ぐため、画面に映ったかどうかで判断する)
+function messageReadScript(lastId, readUrl) {
+  return `
+(function () {
+  var thread = document.querySelector('#messages .msg-thread');
+  var banner = document.getElementById('unread-banner');
+  if (!thread || !banner) return;
+  var timer = null, done = false;
+  function inView() {
+    var r = thread.getBoundingClientRect();
+    var shown = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+    return document.visibilityState === 'visible' && r.height > 0 && shown >= Math.min(r.height, window.innerHeight) * 0.5;
+  }
+  function markRead() {
+    timer = null;
+    if (done || !inView()) return;
+    done = true;
+    fetch('${readUrl}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'lastId=${Number(lastId)}',
+    }).then(function (r) {
+      if (r.status !== 204) throw new Error('failed');
+      // 帯が消えた分だけ画面がずれないように、スクロール位置を合わせる
+      var before = thread.getBoundingClientRect().top;
+      banner.remove();
+      window.scrollBy(0, thread.getBoundingClientRect().top - before);
+      if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
+    }).catch(function () { done = false; });
+  }
+  // 通りすぎただけでは既読にせず、1秒ほど映っていたら既読にする
+  function check() {
+    if (done) return;
+    if (!inView()) { clearTimeout(timer); timer = null; return; }
+    if (!timer) timer = setTimeout(markRead, 1000);
+  }
+  window.addEventListener('scroll', check, { passive: true });
+  window.addEventListener('resize', check);
+  window.addEventListener('load', check);
+  document.addEventListener('visibilitychange', check);
+  check();
+})();
+`;
+}
+
+// 管理者ダッシュボード用: 開いたままでも15秒おきに新着メッセージを確認し、上の帯と名前の横の📩だけを書き換える。
+// ページ全体は読み込み直さないので、入力中の内容は消えない
+const ADMIN_UNREAD_POLL_SCRIPT = `
+(function () {
+  var box = document.getElementById('unread-notice');
+  if (!box) return;
+  function check() {
+    if (document.visibilityState !== 'visible') return;
+    fetch('/admin/unread', { cache: 'no-store' })
+      .then(function (r) { return r.ok && !r.redirected ? r.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        var key = data.ids.join(',');
+        if (key === box.getAttribute('data-ids')) return;
+        box.setAttribute('data-ids', key);
+        box.innerHTML = data.html;
+        document.querySelectorAll('[data-unread-mark]').forEach(function (el) {
+          el.hidden = data.ids.indexOf(Number(el.getAttribute('data-unread-mark'))) === -1;
+        });
+        if (navigator.setAppBadge) {
+          (data.ids.length ? navigator.setAppBadge(data.ids.length) : navigator.clearAppBadge()).catch(function () {});
+        }
+      })
+      .catch(function () {});
+  }
+  setInterval(check, 15000);
+  document.addEventListener('visibilitychange', check);
+})();
+`;
+
 // プッシュ通知(ホーム画面に追加した端末に、メッセージ受信を知らせる)。
 // サービスワーカーの登録と、「🔔 通知を受け取る」ボタンから購読するための処理
 const PUSH_CLIENT_SCRIPT = `
@@ -1186,7 +1264,7 @@ function memberPage({
     : '';
 
   const unreadBanner = hasUnreadMessages
-    ? `<a href="#messages" class="notice-banner">📩 アドバイザーから新着メッセージがあります</a>`
+    ? `<a href="#messages" class="notice-banner" id="unread-banner">📩 アドバイザーから新着メッセージがあります</a>`
     : '';
 
   // まだ通知(プッシュ通知)をONにしていない会員には、目立つ場所で案内する
@@ -1203,8 +1281,11 @@ function memberPage({
     title: 'マイページ | オンライン運動元気倶楽部',
     topbar: topbar(`${escapeHtml(userName)} さん`, false, true),
     script,
-    // このページを開いた時点で未読メッセージは既読になっているので、バッジは必ず消す
-    extraScript: PULL_TO_REFRESH_SCRIPT + appBadgeScript(0),
+    // 未読がある間はアイコンの赤丸も残し、メッセージ欄を見た時に消す
+    extraScript:
+      PULL_TO_REFRESH_SCRIPT +
+      appBadgeScript(hasUnreadMessages ? 1 : 0) +
+      (hasUnreadMessages && messages.length ? messageReadScript(messages[messages.length - 1].id, '/member/messages/read') : ''),
     body: `
     ${unreadBanner}
     ${celebrateBanner}
@@ -1327,6 +1408,14 @@ function rewardNoticeHtml(pendingMembers) {
   return `<div class="reward-notice"><b>🎁 メニュー更新の対象者がいます：${names}</b><span>メニューを更新したら「メニュー更新🎁を渡す」を押してください。</span></div>`;
 }
 
+// 管理者ダッシュボードの一番上に出す「新着メッセージ」の帯
+function adminUnreadBannerHtml(unreadMembers) {
+  if (!unreadMembers.length) return '';
+  return `<a href="/admin/member/${unreadMembers[0].id}#messages" class="notice-banner">📩 新着メッセージ: ${unreadMembers
+    .map((m) => escapeHtml(m.name))
+    .join('、')}さん</a>`;
+}
+
 function adminPage({ members, ranked, error, message, unreadMembers = [], rankUpMessages = {}, backups = [], pushEnabledMemberIds = new Set(), admins = [], currentUserId = null }) {
   // 会員一覧の名前の横にも、新着メッセージがある会員には📩マークを出す(上のバナーだけだと見落としやすいため)
   const unreadMemberIds = new Set(unreadMembers.map((m) => m.id));
@@ -1335,11 +1424,7 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
     .map(
       (m) => `
     <tr>
-      <td style="white-space:nowrap;">${m.badgeIcon ? `<span title="${escapeHtml(m.badgeLabel)}">${m.badgeIcon}</span> ` : ''}<a href="/admin/member/${m.id}">${escapeHtml(m.name)}</a>${
-        unreadMemberIds.has(m.id)
-          ? ` <a href="/admin/member/${m.id}#messages" title="新着メッセージがあります" style="text-decoration:none;">📩</a>`
-          : ''
-      }</td>
+      <td style="white-space:nowrap;">${m.badgeIcon ? `<span title="${escapeHtml(m.badgeLabel)}">${m.badgeIcon}</span> ` : ''}<a href="/admin/member/${m.id}">${escapeHtml(m.name)}</a><a href="/admin/member/${m.id}#messages" data-unread-mark="${m.id}" title="新着メッセージがあります" style="text-decoration:none;"${unreadMemberIds.has(m.id) ? '' : ' hidden'}> 📩</a></td>
       <td><span class="badge ${m.weekCount >= 3 ? 'good' : 'warn'}">${m.weekCount}/7</span></td>
       <td><span class="badge ${m.monthCount >= m.monthGoal ? 'good' : 'warn'}">${m.monthCount}/${m.monthGoal}</span></td>
       <td>${m.monthlyStreak}ヶ月</td>
@@ -1371,15 +1456,9 @@ function adminPage({ members, ranked, error, message, unreadMembers = [], rankUp
   return layout({
     title: '管理者ダッシュボード | オンライン運動元気倶楽部',
     topbar: adminTopbar('管理者ダッシュボード'),
-    extraScript: appBadgeScript(unreadMembers.length),
+    extraScript: appBadgeScript(unreadMembers.length) + ADMIN_UNREAD_POLL_SCRIPT,
     body: `
-    ${
-      unreadMembers.length
-        ? `<a href="/admin/member/${unreadMembers[0].id}#messages" class="notice-banner">📩 新着メッセージ: ${unreadMembers
-            .map((m) => escapeHtml(m.name))
-            .join('、')}さん</a>`
-        : ''
-    }
+    <div id="unread-notice" data-ids="${unreadMembers.map((m) => m.id).join(',')}">${adminUnreadBannerHtml(unreadMembers)}</div>
     ${rewardNoticeHtml(members.filter((m) => m.rewardsPending > 0))}
     ${error ? `<div class="error">${escapeHtml(error)}</div>` : ''}
     ${message ? `<div class="message">${escapeHtml(message)}</div>` : ''}
@@ -1516,9 +1595,12 @@ function adminMemberPage({ member, noteSaved = false, streak, weekCount, total, 
     title: `${escapeHtml(member.name)} の詳細 | オンライン運動元気倶楽部`,
     topbar: adminTopbar('管理者ダッシュボード', '/admin'),
     script,
-    extraScript: MEDIA_REORDER_SCRIPT + MULTI_CONFIRM_SCRIPT,
+    extraScript:
+      MEDIA_REORDER_SCRIPT +
+      MULTI_CONFIRM_SCRIPT +
+      (hadUnreadMessages && messages.length ? messageReadScript(messages[messages.length - 1].id, `/admin/members/${member.id}/messages/read`) : ''),
     body: `
-    ${hadUnreadMessages ? `<a href="#messages" class="notice-banner">📩 ${escapeHtml(member.name)}さんから新着メッセージがあります</a>` : ''}
+    ${hadUnreadMessages ? `<a href="#messages" class="notice-banner" id="unread-banner">📩 ${escapeHtml(member.name)}さんから新着メッセージがあります</a>` : ''}
     ${
       rewardsPending > 0
         ? `<a href="#reward" class="reward-notice"><b>🎁 この会員はメニュー更新の対象です</b><span>新しいメニューを作って会員ページに届けたら、「メニュー更新🎁を渡す」ボタンを押してください。</span></a>`
@@ -2422,4 +2504,4 @@ footer a { font-weight: 700; color: var(--main); }
 </html>`;
 }
 
-module.exports = { escapeHtml, loginPage, memberPage, memberPasswordPage, adminPage, adminMemberPage, adminLibraryPage, boardPage, guidePage, landingPage };
+module.exports = { escapeHtml, loginPage, memberPage, memberPasswordPage, adminPage, adminUnreadBannerHtml, adminMemberPage, adminLibraryPage, boardPage, guidePage, landingPage };
